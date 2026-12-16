@@ -1,0 +1,59 @@
+<!doctype html>
+<!--
+  Cluco Desktop · Slack sign-in return page.
+  Slack only sends a sign-in back to an https:// address, and Cluco Desktop listens on this computer (http://127.0.0.1).
+  This page, hosted on GitHub Pages, passes Slack's answer straight back to Cluco on the SAME computer:
+    - it runs only in the browser (no server, nothing stored, no analytics, no outside scripts),
+    - it forwards only to 127.0.0.1 on the port Cluco put in the state ("p<port>.<random>"),
+    - it forwards only the sign-in fields (code, state, error).
+  Publish this file as index.html of a GitHub Pages site and register its address in the Slack app as the Redirect URL.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Returning to Cluco…</title>
+<style>
+  body { margin: 0; height: 100vh; display: grid; place-items: center; background: #F7F6F3; color: #1A1F2B; font-family: "Segoe UI", system-ui, sans-serif; }
+  .box { text-align: center; max-width: 440px; padding: 24px; }
+  h1 { font-size: 20px; font-weight: 600; margin: 0 0 8px; }
+  p { color: #5B6270; line-height: 1.5; margin: 0 0 16px; }
+  a { color: #23406B; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="box">
+  <h1 id="t">Returning to Cluco…</h1>
+  <p id="m">If nothing happens in a few seconds, <a id="l" href="#">click here</a>.</p>
+</div>
+<script>
+(function () {
+  // Exported for the automated test (scripts/test-slack.js); in the browser it simply runs.
+  function target(search) {
+    var q = new URLSearchParams(search);
+    var state = q.get('state') || '';
+    var m = /^p(\d{4,5})\.[A-Za-z0-9_-]{16,}$/.exec(state);
+    if (!m) return null;
+    var port = Number(m[1]);
+    if (port < 1024 || port > 65535) return null;
+    var out = new URLSearchParams();
+    ['code', 'state', 'error'].forEach(function (k) { if (q.get(k)) out.set(k, q.get(k)); });
+    return 'http://127.0.0.1:' + port + '/callback?' + out.toString();
+  }
+  if (typeof module !== 'undefined') { module.exports = { target: target }; return; }
+  var to = target(location.search);
+  // Remove the code from the address bar and history straight away.
+  try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  if (!to) {
+    document.getElementById('t').textContent = 'This link is not from a Cluco sign-in';
+    document.getElementById('m').textContent = 'Start "Add to Slack" again from Cluco Desktop.';
+    return;
+  }
+  document.getElementById('l').href = to;
+  location.replace(to);
+})();
+</script>
+</body>
+</html>
